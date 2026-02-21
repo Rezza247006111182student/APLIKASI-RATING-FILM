@@ -1,66 +1,91 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import React, { Suspense } from 'react';
+import { movieService, TMDB_CONFIG } from '@/lib/tmdb';
+import MovieCard from '@/components/MovieCard';
+import { MovieGridSkeleton, HeroSkeleton } from '@/components/Skeletons';
+import { Play } from 'lucide-react';
 
-export default function Home() {
+// Server-side fetching (ISR: Incremental Static Regeneration)
+// This page will be statically generated at build time
+// and revalidated every 1 hour (defined in lib/tmdb.ts).
+async function Hero() {
+  const trending = await movieService.getTrending('day');
+  const featured = trending.results[0];
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div 
+      className="hero" 
+      style={{ backgroundImage: `url(${TMDB_CONFIG.image.backdrop(featured.backdrop_path)})` }}
+    >
+      <div className="hero-content">
+        <h1 className="hero-title">{featured.title}</h1>
+        <p style={{ marginBottom: '1.5rem', color: '#cbd5e1' }}>{featured.overview.substring(0, 160)}...</p>
+        <button 
+          style={{ 
+            padding: '0.75rem 1.5rem', 
+            background: 'var(--primary)', 
+            color: 'white', 
+            border: 'none', 
+            borderRadius: '4px',
+            fontWeight: 'bold',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            cursor: 'pointer'
+          }}
+        >
+          <Play size={18} fill="white" /> Watch Trailer
+        </button>
+      </div>
+    </div>
+  );
+}
+
+async function TrendingList() {
+  const trending = await movieService.getTrending('week');
+  
+  return (
+    <section>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+        <h2 style={{ fontSize: '1.5rem' }}>Trending Movies</h2>
+      </div>
+      <div className="movie-grid">
+        {trending.results.slice(0, 12).map((movie: any) => (
+          <MovieCard key={movie.id} movie={movie} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+async function PopularList() {
+  const popular = await movieService.getPopular();
+
+  return (
+    <section style={{ marginTop: '3rem' }}>
+      <h2 style={{ fontSize: '1.5rem', marginBottom: '1rem' }}>Popular Right Now</h2>
+      <div className="movie-grid">
+        {popular.results.slice(0, 12).map((movie: any) => (
+          <MovieCard key={movie.id} movie={movie} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <div>
+      <Suspense fallback={<HeroSkeleton />}>
+        <Hero />
+      </Suspense>
+      
+      <Suspense fallback={<MovieGridSkeleton />}>
+        <TrendingList />
+      </Suspense>
+
+      <Suspense fallback={<MovieGridSkeleton />}>
+        <PopularList />
+      </Suspense>
     </div>
   );
 }
